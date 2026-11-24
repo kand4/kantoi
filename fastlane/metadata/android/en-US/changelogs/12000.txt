@@ -1,0 +1,4 @@
+- Live real-time SMS search engine across 250 historical inbox messages.
+- Replaced static 'Utama' button with quick '🔍 Search' trigger and unified search bar.
+- Redesigned compact missed call alert banner in Dark Slate-Crimson theme.
+- Enhanced ColorOS (Oppo/Realme) launcher badge support with 24/7 background observer.

@@ -94,11 +94,43 @@ public class ChangelogActivity extends Activity {
         });
         root.addView(btnGithub);
 
+        // ==================== VERSION 1.20.0 ====================
+        LinearLayout cardV1200 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        cardV1200.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        LinearLayout v1200Header = createVersionHeader("VERSI 1.20.0 (TERKINI)", "24 NOVEMBER 2026", 0xFF00D4FF);
+        cardV1200.addView(v1200Header);
+
+        TextView tvV1200Content = new TextView(this);
+        tvV1200Content.setText(
+            "🔍 1. Enjin Carian SMS Pintar Masa-Nyata (Live SMS Search Engine):\n" +
+            "   • Penapisan teks pantas masa-nyata (as-you-type) merentasi 250 mesej sejarah peti masuk.\n" +
+            "   • Carian pintar berdasarkan nombor penghantar, nama kenalan, dan sebarang kata kunci teks (cth: TAC, OTP, BSN, Celcom, SPEEDMART, dsb).\n\n" +
+            "⚡ 2. Penstrukturan Semula UI Perisai SMS (UI/UX Pro Max):\n" +
+            "   • Butang statik '← UTAMA' digantikan dengan butang pintas interaktif '🔍 CARI' pada palang tajuk.\n" +
+            "   • Bar Carian Bersepadu baharu dengan butang padam satu-ketik '✕' serta kad ringkasan bilangan padanan carian.\n\n" +
+            "🔔 3. Reka Bentuk Semula Kad Amaran Panggilan Terlepas:\n" +
+            "   • Menggantikan kotak amaran merah besar lama dengan kad padat moden Dark Slate-Crimson yang elegan.\n" +
+            "   • Butang tindakan pil padat '✓ TANDA DIBACA' untuk mengosongkan lencana dengan serta-merta.\n\n" +
+            "📱 4. Penaiktarafan Enjin Lencana Ikon Pelancar (Launcher Badge Engine):\n" +
+            "   • Sokongan penuh paparan nombor lencana pada Oppo & Realme ColorOS (ContentProvider & Broadcast).\n" +
+            "   • Saluran notifikasi lencana Android 8.0+ v2 bertaraf IMPORTANCE_DEFAULT.\n" +
+            "   • Pemantauan masa latar 24/7 automatik (CallLog ContentObserver) tanpa perlu membuka aplikasi."
+        );
+        tvV1200Content.setTextColor(0xFFCBD5E1);
+        tvV1200Content.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvV1200Content.setLineSpacing(dpToPx(4), 1.15f);
+        setMarginTop(tvV1200Content, 10);
+        cardV1200.addView(tvV1200Content);
+
+        setMarginTop(cardV1200, 14);
+        root.addView(cardV1200);
+
         // ==================== VERSION 1.19.0 ====================
         LinearLayout cardV1190 = createCard(0xFF141422, 0xFF00FF88, 12);
         cardV1190.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
 
-        LinearLayout v1190Header = createVersionHeader("VERSI 1.19.0 (TERKINI)", "7 NOVEMBER 2026", 0xFF00FF88);
+        LinearLayout v1190Header = createVersionHeader("VERSI 1.19.0", "7 NOVEMBER 2026", 0xFF00FF88);
         cardV1190.addView(v1190Header);
 
         TextView tvV1190Content = new TextView(this);

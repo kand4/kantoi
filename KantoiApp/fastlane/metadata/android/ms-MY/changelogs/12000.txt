@@ -1,0 +1,4 @@
+- Enjin Carian SMS Pintar Masa-Nyata (Live Search) merentasi 250 mesej sejarah peti masuk.
+- Butang '← UTAMA' digantikan dengan butang carian '🔍 CARI' dan Bar Carian Bersepadu.
+- Reka bentuk semula kad amaran panggilan terlepas moden Dark Slate-Crimson padat.
+- Sokongan nombor lencana ikon pelancar ColorOS (Oppo/Realme) & pemerhati masa latar 24/7.
