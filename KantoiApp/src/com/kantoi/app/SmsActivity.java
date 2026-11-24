@@ -75,6 +75,15 @@ public class SmsActivity extends Activity {
     private Button mBtnSmsDeleteSelected;
     private Button mBtnSmsSelectAll;
 
+    // SMS Search State
+    private EditText mEtSearchSms;
+    private View mSearchBarContainer;
+    private TextView mTvClearSearch;
+    private Button mBtnSearchTrigger;
+    private String mCurrentSearchQuery = "";
+    private List<SmsItem> mFilteredSmsList = new ArrayList<SmsItem>();
+    private ScrollView mScrollView;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -84,46 +93,68 @@ public class SmsActivity extends Activity {
         mainLayout.setOrientation(LinearLayout.VERTICAL);
         mainLayout.setBackgroundColor(0xFF0A0A0F);
 
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(0xFF0A0A0F); // Slate 900
-        scrollView.setSmoothScrollingEnabled(true);
-        scrollView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
-        scrollView.setClipToPadding(false);
-        scrollView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
+        mScrollView = new ScrollView(this);
+        mScrollView.setFillViewport(true);
+        mScrollView.setBackgroundColor(0xFF0A0A0F); // Slate 900
+        mScrollView.setSmoothScrollingEnabled(true);
+        mScrollView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        mScrollView.setClipToPadding(false);
+        mScrollView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(75)); // 75dp bottom padding for dock!
 
-        // 1. Top Bar with Back Button
+        // 1. Top Bar with Search Action Button (Menggantikan butang statik ← UTAMA)
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        Button btnBack = new Button(this);
-        btnBack.setText("← UTAMA");
-        btnBack.setTextColor(Color.WHITE);
-        btnBack.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        btnBack.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable backBg = new GradientDrawable();
-        backBg.setColor(0xFF334155);
-        backBg.setCornerRadius(dpToPx(6));
-        btnBack.setBackground(backBg);
-        btnBack.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        topBar.addView(btnBack);
-
         TextView tvTitle = new TextView(this);
-        tvTitle.setText("  💬 PERISAI & MESEJ SMS");
+        tvTitle.setText("💬 PERISAI & MESEJ SMS");
         tvTitle.setTextColor(0xFFF8FAFC);
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        tvTitle.setLayoutParams(titleLp);
         topBar.addView(tvTitle);
+
+        mBtnSearchTrigger = new Button(this);
+        mBtnSearchTrigger.setText("🔍 CARI");
+        mBtnSearchTrigger.setTextColor(0xFF00D4FF);
+        mBtnSearchTrigger.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        mBtnSearchTrigger.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable sBg = new GradientDrawable();
+        sBg.setColor(0xFF141422);
+        sBg.setCornerRadius(dpToPx(17));
+        sBg.setStroke(dpToPx(1), 0xFF00D4FF);
+        mBtnSearchTrigger.setBackground(sBg);
+        mBtnSearchTrigger.setPadding(dpToPx(14), dpToPx(4), dpToPx(14), dpToPx(4));
+        mBtnSearchTrigger.setMinWidth(0);
+        mBtnSearchTrigger.setMinHeight(0);
+        mBtnSearchTrigger.setMinimumWidth(0);
+        mBtnSearchTrigger.setMinimumHeight(0);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpToPx(34));
+        mBtnSearchTrigger.setLayoutParams(stLp);
+        mBtnSearchTrigger.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mShowingComposeTab) {
+                    switchTab(false);
+                }
+                if (mScrollView != null) {
+                    mScrollView.smoothScrollTo(0, 0);
+                }
+                if (mEtSearchSms != null) {
+                    mEtSearchSms.requestFocus();
+                    android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(mEtSearchSms, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                    }
+                }
+            }
+        });
+        topBar.addView(mBtnSearchTrigger);
 
         root.addView(topBar);
 
@@ -164,14 +195,18 @@ public class SmsActivity extends Activity {
 
         root.addView(tabRow);
 
-        // 3. Dynamic Content Container
+        // 3. Unified SMS Search Bar
+        mSearchBarContainer = buildSearchBar();
+        root.addView(mSearchBarContainer);
+
+        // 4. Dynamic Content Container
         mContentContainer = new LinearLayout(this);
         mContentContainer.setOrientation(LinearLayout.VERTICAL);
-        setMarginTop(mContentContainer, 14);
+        setMarginTop(mContentContainer, 10);
         root.addView(mContentContainer);
 
-        scrollView.addView(root);
-        mainLayout.addView(scrollView);
+        mScrollView.addView(root);
+        mainLayout.addView(mScrollView);
 
         // Persistent Floating Bottom Bar
         View bottomBar = KantoiBottomBar.buildBottomNavBar(this, KantoiBottomBar.TAB_SMS);
@@ -199,14 +234,31 @@ public class SmsActivity extends Activity {
         }
     }
 
+    @Override
+    public void onBackPressed() {
+        if (mSmsSelectionMode) {
+            exitSmsSelectionMode();
+            return;
+        }
+        if (mEtSearchSms != null && !mEtSearchSms.getText().toString().trim().isEmpty()) {
+            mEtSearchSms.setText("");
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void switchTab(boolean showCompose) {
         mShowingComposeTab = showCompose;
         updateTabButtonsUI();
         mContentContainer.removeAllViews();
 
         if (showCompose) {
+            if (mSearchBarContainer != null) mSearchBarContainer.setVisibility(View.GONE);
+            if (mBtnSearchTrigger != null) mBtnSearchTrigger.setVisibility(View.GONE);
             buildComposeView();
         } else {
+            if (mSearchBarContainer != null) mSearchBarContainer.setVisibility(View.VISIBLE);
+            if (mBtnSearchTrigger != null) mBtnSearchTrigger.setVisibility(View.VISIBLE);
             buildInboxView();
         }
     }
@@ -274,12 +326,187 @@ public class SmsActivity extends Activity {
                         }
                         mCurrentLoadedSmsList = smsList;
                         if (!isSame || mContentContainer.getChildCount() <= 1) {
-                            renderLoadedSmsInbox();
+                            if (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) {
+                                filterSmsInbox(mCurrentSearchQuery);
+                            } else {
+                                renderLoadedSmsInbox();
+                            }
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    private View buildSearchBar() {
+        LinearLayout searchBox = new LinearLayout(this);
+        searchBox.setOrientation(LinearLayout.HORIZONTAL);
+        searchBox.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable sbBg = new GradientDrawable();
+        sbBg.setColor(0xFF141422);
+        sbBg.setStroke(dpToPx(1), 0xFF2A2A3A);
+        sbBg.setCornerRadius(dpToPx(10));
+        searchBox.setBackground(sbBg);
+        searchBox.setPadding(dpToPx(12), dpToPx(4), dpToPx(8), dpToPx(4));
+
+        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dpToPx(44)
+        );
+        boxLp.topMargin = dpToPx(10);
+        searchBox.setLayoutParams(boxLp);
+
+        TextView tvSearchIcon = new TextView(this);
+        tvSearchIcon.setText("🔍");
+        tvSearchIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvSearchIcon.setPadding(0, 0, dpToPx(8), 0);
+        searchBox.addView(tvSearchIcon);
+
+        mEtSearchSms = new EditText(this);
+        mEtSearchSms.setHint("Cari nombor penghantar atau teks mesej...");
+        mEtSearchSms.setHintTextColor(0xFF64748B);
+        mEtSearchSms.setTextColor(Color.WHITE);
+        mEtSearchSms.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        mEtSearchSms.setInputType(InputType.TYPE_CLASS_TEXT);
+        mEtSearchSms.setBackgroundColor(Color.TRANSPARENT);
+        mEtSearchSms.setPadding(0, dpToPx(6), dpToPx(6), dpToPx(6));
+        mEtSearchSms.setSingleLine(true);
+        mEtSearchSms.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        mEtSearchSms.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String q = s != null ? s.toString() : "";
+                if (mTvClearSearch != null) {
+                    mTvClearSearch.setVisibility(q.trim().isEmpty() ? View.GONE : View.VISIBLE);
+                }
+                filterSmsInbox(q);
+            }
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+        LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        mEtSearchSms.setLayoutParams(etLp);
+        searchBox.addView(mEtSearchSms);
+
+        mTvClearSearch = new TextView(this);
+        mTvClearSearch.setText("✕");
+        mTvClearSearch.setTextColor(0xFF94A3B8);
+        mTvClearSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        mTvClearSearch.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
+        mTvClearSearch.setVisibility(View.GONE);
+        mTvClearSearch.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mEtSearchSms != null) {
+                    mEtSearchSms.setText("");
+                }
+            }
+        });
+        searchBox.addView(mTvClearSearch);
+
+        return searchBox;
+    }
+
+    private void filterSmsInbox(String query) {
+        if (mCurrentLoadedSmsList == null) return;
+        mCurrentSearchQuery = query != null ? query.trim() : "";
+
+        if (mCurrentSearchQuery.isEmpty()) {
+            mFilteredSmsList.clear();
+            renderLoadedSmsInbox();
+            return;
+        }
+
+        String q = mCurrentSearchQuery.toLowerCase(Locale.ROOT);
+        String digits = mCurrentSearchQuery.replaceAll("[^0-9]", "");
+
+        List<SmsItem> results = new ArrayList<SmsItem>();
+        for (SmsItem item : mCurrentLoadedSmsList) {
+            boolean matchAddress = (item.address != null && item.address.toLowerCase(Locale.ROOT).contains(q));
+            boolean matchDigits = (!digits.isEmpty() && item.address != null && item.address.replaceAll("[^0-9]", "").contains(digits));
+            boolean matchBody = (item.body != null && item.body.toLowerCase(Locale.ROOT).contains(q));
+            boolean matchContact = (item.contactName != null && item.contactName.toLowerCase(Locale.ROOT).contains(q));
+            boolean matchThreat = (item.threatDetails != null && item.threatDetails.toLowerCase(Locale.ROOT).contains(q));
+            boolean matchDate = (item.formattedDate != null && item.formattedDate.toLowerCase(Locale.ROOT).contains(q));
+
+            if (matchAddress || matchDigits || matchBody || matchContact || matchThreat || matchDate) {
+                results.add(item);
+            }
+        }
+        mFilteredSmsList = results;
+        renderFilteredSmsInbox(results, mCurrentSearchQuery);
+    }
+
+    private void renderFilteredSmsInbox(List<SmsItem> filtered, String query) {
+        if (mShowingComposeTab) return;
+        mContentContainer.removeAllViews();
+        mRenderedSmsCount = 0;
+
+        // Result Summary Header Card
+        LinearLayout headerCard = createCard(0xFF141422, filtered.isEmpty() ? 0xFFEF4444 : 0xFF00D4FF, 10);
+        headerCard.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        headerCard.setOrientation(LinearLayout.HORIZONTAL);
+        headerCard.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tvHeader = new TextView(this);
+        if (filtered.isEmpty()) {
+            tvHeader.setText("🔍 Tiada mesej ditemui untuk \"" + query + "\"");
+            tvHeader.setTextColor(0xFFF87171); // Red 400
+        } else {
+            tvHeader.setText("🔍 Ditemui " + filtered.size() + " daripada " + mCurrentLoadedSmsList.size() + " mesej");
+            tvHeader.setTextColor(0xFF38BDF8); // Sky 400
+        }
+        tvHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams thLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        tvHeader.setLayoutParams(thLp);
+        headerCard.addView(tvHeader);
+
+        Button btnClear = new Button(this);
+        btnClear.setText("✕ PADAM");
+        btnClear.setTextColor(0xFF94A3B8);
+        btnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        btnClear.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable clBg = new GradientDrawable();
+        clBg.setColor(0xFF1E293B);
+        clBg.setCornerRadius(dpToPx(6));
+        btnClear.setBackground(clBg);
+        btnClear.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+        btnClear.setMinWidth(0);
+        btnClear.setMinHeight(0);
+        btnClear.setMinimumWidth(0);
+        btnClear.setMinimumHeight(0);
+        btnClear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mEtSearchSms != null) {
+                    mEtSearchSms.setText("");
+                }
+            }
+        });
+        headerCard.addView(btnClear);
+        mContentContainer.addView(headerCard);
+
+        if (filtered.isEmpty()) {
+            TextView emptyTv = new TextView(SmsActivity.this);
+            emptyTv.setText("💡 Petua: Cuba cari dengan nama bank, nombor TAC, penghantar (cth: Celcom, BSN, 28882), atau sebahagian perkataan mesej.");
+            emptyTv.setTextColor(0xFF64748B);
+            emptyTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            emptyTv.setGravity(Gravity.CENTER);
+            setMarginTop(emptyTv, 24);
+            mContentContainer.addView(emptyTv);
+            return;
+        }
+
+        // Render filtered items
+        for (int i = 0; i < filtered.size(); i++) {
+            SmsItem item = filtered.get(i);
+            View itemView = createSmsItemView(item);
+            setMarginTop(itemView, 8);
+            mContentContainer.addView(itemView);
+        }
     }
 
     private static final int INITIAL_SMS_BATCH = 15;
@@ -529,7 +756,7 @@ public class SmsActivity extends Activity {
                 new String[]{"_id", "address", "body", "date"},
                 null,
                 null,
-                "date DESC LIMIT 60"
+                "date DESC LIMIT 250"
             );
 
             if (cursor != null) {
@@ -716,13 +943,21 @@ public class SmsActivity extends Activity {
         if (preselectedId != null && preselectedId > 0) {
             mSelectedSmsIds.add(preselectedId);
         }
-        renderLoadedSmsInbox();
+        if (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) {
+            filterSmsInbox(mCurrentSearchQuery);
+        } else {
+            renderLoadedSmsInbox();
+        }
     }
 
     private void exitSmsSelectionMode() {
         mSmsSelectionMode = false;
         mSelectedSmsIds.clear();
-        renderLoadedSmsInbox();
+        if (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) {
+            filterSmsInbox(mCurrentSearchQuery);
+        } else {
+            renderLoadedSmsInbox();
+        }
     }
 
     private void toggleSmsItemSelection(long id) {
@@ -732,21 +967,30 @@ public class SmsActivity extends Activity {
             mSelectedSmsIds.add(id);
         }
         updateSmsSelectionUI();
-        renderLoadedSmsInbox();
+        if (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) {
+            filterSmsInbox(mCurrentSearchQuery);
+        } else {
+            renderLoadedSmsInbox();
+        }
     }
 
     private void toggleSmsSelectAll() {
-        if (!mCurrentLoadedSmsList.isEmpty() && mSelectedSmsIds.size() == mCurrentLoadedSmsList.size()) {
+        List<SmsItem> targetList = (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) ? mFilteredSmsList : mCurrentLoadedSmsList;
+        if (!targetList.isEmpty() && mSelectedSmsIds.size() == targetList.size()) {
             mSelectedSmsIds.clear();
         } else {
-            for (SmsItem item : mCurrentLoadedSmsList) {
+            for (SmsItem item : targetList) {
                 if (item.id > 0) {
                     mSelectedSmsIds.add(item.id);
                 }
             }
         }
         updateSmsSelectionUI();
-        renderLoadedSmsInbox();
+        if (mCurrentSearchQuery != null && !mCurrentSearchQuery.isEmpty()) {
+            filterSmsInbox(mCurrentSearchQuery);
+        } else {
+            renderLoadedSmsInbox();
+        }
     }
 
     private void updateSmsSelectionUI() {
