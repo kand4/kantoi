@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_ID_OVERLAY = 1003;
     private static final int REQUEST_ID_PERMISSIONS = 2001;
     private static final int REQUEST_ID_CALL_LOG_PERM = 2002;
+    private static final int REQUEST_ID_NOTIFICATION_PERM = 2003;
     private static final int REQUEST_CODE_PICK_APK = 4001;
 
     private KantoiThreatEngine mEngine;
@@ -274,6 +275,14 @@ public class MainActivity extends Activity {
         }
         mEngine.preloadDeviceContactsAsync();
         mEngine.checkAndAutoSyncTelegramAsync(this, false);
+
+        // Android 13+ (API 33+) Runtime Notification Permission (Wajib untuk notifikasi & lencana ikon launcher)
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQUEST_ID_NOTIFICATION_PERM);
+            }
+        }
+
         updateCallSystemStatusUI();
         updateContactAndSmsStatusUI();
         updateWhatsAppCardStatus();
@@ -457,6 +466,30 @@ public class MainActivity extends Activity {
             }
         });
         mCallLogNormalHeaderRow.addView(btnRefreshLog);
+
+        Button btnTestBadge = new Button(this);
+        btnTestBadge.setText("🧪 UJI LENCANA");
+        btnTestBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        btnTestBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable testBg = new GradientDrawable();
+        testBg.setColor(0xFF1E1424);
+        testBg.setCornerRadius(dpToPx(6));
+        testBg.setStroke(dpToPx(1), 0xFFF43F5E);
+        btnTestBadge.setBackground(testBg);
+        btnTestBadge.setTextColor(0xFFFDA4AF);
+        btnTestBadge.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
+        LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        testLp.leftMargin = dpToPx(6);
+        btnTestBadge.setLayoutParams(testLp);
+        btnTestBadge.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                KantoiBadgeManager.testBadge(MainActivity.this, 1);
+                Toast.makeText(MainActivity.this, "🔔 Lencana ujian nombor '1' dihantar ke ikon Kantoi!\nTekan butang Home untuk semak lencana pada ikon aplikasi.", Toast.LENGTH_LONG).show();
+            }
+        });
+        mCallLogNormalHeaderRow.addView(btnTestBadge);
+
         layout.addView(mCallLogNormalHeaderRow);
 
         // Selection Toolbar Header Row (shown only in selection mode)
@@ -2704,6 +2737,8 @@ public class MainActivity extends Activity {
             }
         } else if (requestCode == REQUEST_ID_CALL_LOG_PERM) {
             loadCallLogsAsync();
+        } else if (requestCode == REQUEST_ID_NOTIFICATION_PERM) {
+            KantoiBadgeManager.updateBadge(this);
         }
     }
 

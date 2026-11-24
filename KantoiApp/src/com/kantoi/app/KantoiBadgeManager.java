@@ -12,12 +12,14 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.CallLog;
+import android.provider.Settings;
 import android.util.Log;
 
 import java.lang.reflect.Field;
@@ -31,38 +33,47 @@ import java.lang.reflect.Method;
  */
 public class KantoiBadgeManager {
     private static final String TAG = "KantoiBadgeManager";
-    public static final String BADGE_CHANNEL_ID = "kantoi_badge_channel_v2";
+    public static final String BADGE_CHANNEL_ID = "kantoi_missed_calls_v4";
     public static final int BADGE_NOTIFICATION_ID = 888101;
 
     private static ContentObserver sCallLogObserver = null;
 
     /**
      * Memastikan Saluran Notifikasi Lencana Disediakan dengan Betul.
-     * PENTING: Menurut piawaian Android 8.0+ (Oreo ke atas), saluran MESTI
-     * mempunyai sekurang-kurangnya IMPORTANCE_DEFAULT supaya OS memaparkan lencana nombor/titik.
-     * IMPORTANCE_LOW atau MIN akan menyembunyikan lencana pelancar secara automatik!
+     * PENTING: Pada ColorOS (Oppo/Realme), saluran dengan setSound(null, null)
+     * diklasifikasikan sebagai 'Notifikasi Senyap' dan ColorOS mematikan lencana ikon secara lalai!
+     * Oleh itu saluran MESTI mempunyai IMPORTANCE_HIGH dan nada notifikasi rasmi.
      */
     private static void ensureBadgeChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
-                // Padam saluran lama jika wujud untuk mengelakkan konfigurasi beku oleh OS
-                try {
-                    nm.deleteNotificationChannel("kantoi_badge_channel");
-                } catch (Throwable ignored) {}
+                // Padam saluran lama yang mungkin beku dengan konfigurasi senyap oleh OS
+                try { nm.deleteNotificationChannel("kantoi_badge_channel"); } catch (Throwable ignored) {}
+                try { nm.deleteNotificationChannel("kantoi_badge_channel_v2"); } catch (Throwable ignored) {}
 
                 NotificationChannel existing = nm.getNotificationChannel(BADGE_CHANNEL_ID);
                 if (existing == null || existing.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) {
                     NotificationChannel channel = new NotificationChannel(
                         BADGE_CHANNEL_ID,
-                        "Lencana Panggilan Terlepas",
-                        NotificationManager.IMPORTANCE_DEFAULT // WAJIB untuk lencana ikon launcher
+                        "Panggilan Terlepas (Lencana Ikon)",
+                        NotificationManager.IMPORTANCE_HIGH // WAJIB TINGGI supaya ColorOS & Android tidak anggap notifikasi senyap
                     );
-                    channel.setDescription("Memaparkan bilangan lencana panggilan terlepas pada ikon pelancar KANTOI");
+                    channel.setDescription("Memaparkan notifikasi panggilan terlepas dan lencana nombor pada ikon pelancar KANTOI");
                     channel.setShowBadge(true); // Membenarkan nombor pada ikon pelancar
-                    channel.setSound(null, null); // Senyap agar tidak mengganggu pengguna setiap kali badge dikemaskini
-                    channel.enableVibration(false);
-                    channel.enableLights(false);
+                    channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+
+                    try {
+                        Uri defaultSound = Settings.System.DEFAULT_NOTIFICATION_URI;
+                        AudioAttributes audioAttr = new AudioAttributes.Builder()
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .build();
+                        channel.setSound(defaultSound, audioAttr);
+                    } catch (Throwable ignored) {}
+
+                    channel.enableVibration(true);
+                    channel.enableLights(true);
                     nm.createNotificationChannel(channel);
                 }
             }
@@ -266,6 +277,16 @@ public class KantoiBadgeManager {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pi);
 
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                builder.setCategory(Notification.CATEGORY_MISSED_CALL);
+                builder.setPriority(Notification.PRIORITY_HIGH);
+                builder.setVisibility(Notification.VISIBILITY_PUBLIC);
+                builder.setColor(0xFFEF4444);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                builder.setBadgeIconType(Notification.BADGE_ICON_SMALL);
+            }
+
             Notification notif = builder.build();
             nm.notify(BADGE_NOTIFICATION_ID, notif);
 
@@ -317,9 +338,12 @@ public class KantoiBadgeManager {
         } catch (Throwable ignored) {}
 
         // 4. Oppo / Realme / OnePlus (ColorOS / OxygenOS)
+        // PENTING: ColorOS memerlukan nilai -1 untuk memadamkan lencana (clear badge) apabila count <= 0.
+        // Jika dihantar 0, framework ColorOS akan mengabaikannya atau mengekalkan lencana lama.
+        final int colorOsCount = count > 0 ? count : -1;
         try {
             Bundle extras = new Bundle();
-            extras.putInt("app_badge_count", count);
+            extras.putInt("app_badge_count", colorOsCount);
             extras.putString("app_badge_packageName", pkg);
             context.getContentResolver().call(Uri.parse("content://com.android.badge/badge"), "setAppBadgeCount", null, extras);
         } catch (Throwable ignored) {}
@@ -328,8 +352,9 @@ public class KantoiBadgeManager {
             Intent oppoIntent = new Intent("com.oppo.unsettledevent");
             oppoIntent.putExtra("pakeageName", pkg); // Typo rasmi dalam ColorOS framework
             oppoIntent.putExtra("packageName", pkg);
-            oppoIntent.putExtra("number", count);
-            oppoIntent.putExtra("upgradeNumber", count);
+            oppoIntent.putExtra("number", colorOsCount);
+            oppoIntent.putExtra("upgradeNumber", colorOsCount);
+            oppoIntent.putExtra("componentName", new ComponentName(pkg, cls).flattenToString());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
                 oppoIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             }
@@ -338,7 +363,7 @@ public class KantoiBadgeManager {
 
         try {
             Intent oppoCountIntent = new Intent("android.intent.action.OPPO_BADGE_COUNT_UPDATE");
-            oppoCountIntent.putExtra("badge_count", count);
+            oppoCountIntent.putExtra("badge_count", colorOsCount);
             oppoCountIntent.putExtra("badge_count_package_name", pkg);
             context.sendBroadcast(oppoCountIntent);
         } catch (Throwable ignored) {}
@@ -386,5 +411,14 @@ public class KantoiBadgeManager {
             apexIntent.putExtra("class", cls);
             context.sendBroadcast(apexIntent);
         } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Uji lencana dengan menghantar bilangan ujian (cth: 1 atau 5).
+     * Membolehkan pengguna mengesahkan bahawa ikon launcher memaparkan nombor serta-merta tanpa perlu tunggu panggilan sebenar.
+     */
+    public static void testBadge(Context context, int testCount) {
+        if (context == null) return;
+        updateBadgeWithCount(context, testCount > 0 ? testCount : 1);
     }
 }

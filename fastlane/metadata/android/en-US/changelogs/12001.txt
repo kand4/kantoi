@@ -1,0 +1,4 @@
+- Launcher icon badge channel upgrade (IMPORTANCE_HIGH) preventing ColorOS (Oppo/Realme) silent mode badge suppression.
+- Correct -1 value dispatch for perfect badge clearance on ColorOS launcher interface.
+- New '🧪 UJI LENCANA' button on Call History header for instant badge verification on home screen.
+- POST_NOTIFICATIONS runtime permission handling for Android 13+.

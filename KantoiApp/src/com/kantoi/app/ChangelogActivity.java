@@ -94,11 +94,37 @@ public class ChangelogActivity extends Activity {
         });
         root.addView(btnGithub);
 
+        // ==================== VERSION 1.20.1 ====================
+        LinearLayout cardV1201 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        cardV1201.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        LinearLayout v1201Header = createVersionHeader("VERSI 1.20.1 (TERKINI)", "24 NOVEMBER 2026", 0xFF00D4FF);
+        cardV1201.addView(v1201Header);
+
+        TextView tvV1201Content = new TextView(this);
+        tvV1201Content.setText(
+            "🔔 1. Penambahbaikan Penuh Lencana Ikon ColorOS (Oppo / Realme):\n" +
+            "   • Saluran notifikasi lencana dinaiktaraf kepada IMPORTANCE_HIGH dengan kategori rasmi CATEGORY_MISSED_CALL untuk mengelakkan sekatan mod senyap ColorOS.\n" +
+            "   • Nilai -1 dihantar secara tepat kepada pengurus peristiwa ColorOS (com.oppo.unsettledevent) untuk pembersihan lencana yang sempurna.\n\n" +
+            "🧪 2. Butang 'UJI LENCANA' Pintar:\n" +
+            "   • Butang interaktif '🧪 UJI LENCANA' ditambah pada tajuk Sejarah Panggilan untuk menguji paparan lencana ikon bila-bila masa.\n\n" +
+            "🔑 3. Pengendalian Kebenaran Notifikasi Android 13+ (POST_NOTIFICATIONS):\n" +
+            "   • Permintaan kebenaran masa-larian (runtime permission) automatik bagi memastikan notifikasi dan lencana sentiasa dibenarkan oleh Android 13/14."
+        );
+        tvV1201Content.setTextColor(0xFFCBD5E1);
+        tvV1201Content.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvV1201Content.setLineSpacing(dpToPx(4), 1.15f);
+        setMarginTop(tvV1201Content, 10);
+        cardV1201.addView(tvV1201Content);
+
+        setMarginTop(cardV1201, 14);
+        root.addView(cardV1201);
+
         // ==================== VERSION 1.20.0 ====================
-        LinearLayout cardV1200 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        LinearLayout cardV1200 = createCard(0xFF141422, 0xFF38BDF8, 12);
         cardV1200.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
 
-        LinearLayout v1200Header = createVersionHeader("VERSI 1.20.0 (TERKINI)", "24 NOVEMBER 2026", 0xFF00D4FF);
+        LinearLayout v1200Header = createVersionHeader("VERSI 1.20.0", "24 NOVEMBER 2026", 0xFF38BDF8);
         cardV1200.addView(v1200Header);
 
         TextView tvV1200Content = new TextView(this);

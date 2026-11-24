@@ -1,0 +1,4 @@
+- Penambahbaikan saluran notifikasi lencana (IMPORTANCE_HIGH) bagi mengelakkan sekatan mod senyap ColorOS (Oppo/Realme).
+- Nilai -1 dihantar secara tepat untuk pembersihan lencana yang sempurna pada antaramuka pelancar ColorOS.
+- Butang '🧪 UJI LENCANA' ditambah pada skrin Sejarah Panggilan untuk pengesahan segera paparan nombor lencana.
+- Pengendalian kebenaran runtime POST_NOTIFICATIONS pada Android 13+.
