@@ -65,6 +65,14 @@ public class KantoiClipboardService extends Service {
         } catch (Throwable t) {
             Log.e(TAG, "Error initializing OTA auto sync: " + t.getMessage(), t);
         }
+
+        // Pantau kemasukan/perubahan panggilan terlepas secara masa-nyata untuk lencana ikon launcher
+        try {
+            KantoiBadgeManager.registerCallLogObserver(this);
+            KantoiBadgeManager.updateBadge(this);
+        } catch (Throwable t) {
+            Log.e(TAG, "Error registering CallLogObserver in service: " + t.getMessage(), t);
+        }
     }
 
     private void handlePrimaryClip() {
@@ -105,6 +113,10 @@ public class KantoiClipboardService extends Service {
             if (mSyncHandler != null && mSyncRunnable != null) {
                 mSyncHandler.removeCallbacks(mSyncRunnable);
             }
+        } catch (Throwable ignored) {}
+
+        try {
+            KantoiBadgeManager.unregisterCallLogObserver(this);
         } catch (Throwable ignored) {}
     }
 

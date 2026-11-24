@@ -10,10 +10,13 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.CallLog;
 import android.util.Log;
 
@@ -28,8 +31,10 @@ import java.lang.reflect.Method;
  */
 public class KantoiBadgeManager {
     private static final String TAG = "KantoiBadgeManager";
-    public static final String BADGE_CHANNEL_ID = "kantoi_badge_channel";
+    public static final String BADGE_CHANNEL_ID = "kantoi_badge_channel_v2";
     public static final int BADGE_NOTIFICATION_ID = 888101;
+
+    private static ContentObserver sCallLogObserver = null;
 
     /**
      * Memastikan Saluran Notifikasi Lencana Disediakan dengan Betul.
@@ -41,6 +46,11 @@ public class KantoiBadgeManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
+                // Padam saluran lama jika wujud untuk mengelakkan konfigurasi beku oleh OS
+                try {
+                    nm.deleteNotificationChannel("kantoi_badge_channel");
+                } catch (Throwable ignored) {}
+
                 NotificationChannel existing = nm.getNotificationChannel(BADGE_CHANNEL_ID);
                 if (existing == null || existing.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) {
                     NotificationChannel channel = new NotificationChannel(
@@ -48,7 +58,7 @@ public class KantoiBadgeManager {
                         "Lencana Panggilan Terlepas",
                         NotificationManager.IMPORTANCE_DEFAULT // WAJIB untuk lencana ikon launcher
                     );
-                    channel.setDescription("Memaparkan nombor lencana panggilan terlepas pada ikon KANTOI");
+                    channel.setDescription("Memaparkan bilangan lencana panggilan terlepas pada ikon pelancar KANTOI");
                     channel.setShowBadge(true); // Membenarkan nombor pada ikon pelancar
                     channel.setSound(null, null); // Senyap agar tidak mengganggu pengguna setiap kali badge dikemaskini
                     channel.enableVibration(false);
@@ -56,6 +66,63 @@ public class KantoiBadgeManager {
                     nm.createNotificationChannel(channel);
                 }
             }
+        }
+    }
+
+    /**
+     * Daftarkan ContentObserver pada CallLog.Calls.CONTENT_URI untuk mengesan sebarang
+     * kemasukan panggilan terlepas atau perubahan status panggilan secara masa-nyata (real-time).
+     */
+    public static synchronized void registerCallLogObserver(final Context context) {
+        if (context == null) return;
+        if (sCallLogObserver != null) return; // Sudah didaftarkan
+        if (context.checkCallingOrSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        try {
+            final Context appContext = context.getApplicationContext();
+            final Handler handler = new Handler(Looper.getMainLooper());
+            sCallLogObserver = new ContentObserver(handler) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    onChange(selfChange, null);
+                }
+
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    super.onChange(selfChange, uri);
+                    Log.d(TAG, "CallLog berubah (real-time), mengemaskini lencana...");
+                    // Debounce 350ms agar sistem selesai menulis entri CallLog sepenuhnya
+                    handler.removeCallbacksAndMessages(null);
+                    handler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            updateBadge(appContext);
+                        }
+                    }, 350);
+                }
+            };
+            appContext.getContentResolver().registerContentObserver(
+                CallLog.Calls.CONTENT_URI,
+                true,
+                sCallLogObserver
+            );
+            Log.i(TAG, "ContentObserver CallLog berjaya didaftarkan untuk pemantauan lencana.");
+        } catch (Throwable t) {
+            Log.e(TAG, "Gagal mendaftar CallLog ContentObserver: " + t.getMessage());
+        }
+    }
+
+    /**
+     * Nyahdaftar ContentObserver CallLog apabila perkhidmatan ditamatkan
+     */
+    public static synchronized void unregisterCallLogObserver(Context context) {
+        if (sCallLogObserver != null && context != null) {
+            try {
+                context.getApplicationContext().getContentResolver().unregisterContentObserver(sCallLogObserver);
+                sCallLogObserver = null;
+                Log.i(TAG, "ContentObserver CallLog berjaya dinyahdaftar.");
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -71,20 +138,37 @@ public class KantoiBadgeManager {
         int count = 0;
         Cursor cursor = null;
         try {
-            String selection = CallLog.Calls.TYPE + " = ? AND (" + CallLog.Calls.IS_READ + " = 0 OR " + CallLog.Calls.NEW + " = 1)";
-            String[] selectionArgs = new String[] { String.valueOf(CallLog.Calls.MISSED_TYPE) };
+            String selection = CallLog.Calls.TYPE + " = " + CallLog.Calls.MISSED_TYPE + " AND (" + CallLog.Calls.IS_READ + " = 0 OR " + CallLog.Calls.NEW + " = 1)";
             cursor = context.getContentResolver().query(
                 CallLog.Calls.CONTENT_URI,
                 new String[] { CallLog.Calls._ID },
                 selection,
-                selectionArgs,
+                null,
                 null
             );
             if (cursor != null) {
                 count = cursor.getCount();
             }
         } catch (Throwable t) {
-            Log.e(TAG, "Ralat mengira panggilan terlepas: " + t.getMessage());
+            // Fallback sekiranya IS_READ tidak disokong pada sesetengah binaan OEM tersuai
+            try {
+                if (cursor != null) {
+                    cursor.close();
+                    cursor = null;
+                }
+                cursor = context.getContentResolver().query(
+                    CallLog.Calls.CONTENT_URI,
+                    new String[] { CallLog.Calls._ID },
+                    CallLog.Calls.TYPE + " = " + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.NEW + " = 1",
+                    null,
+                    null
+                );
+                if (cursor != null) {
+                    count = cursor.getCount();
+                }
+            } catch (Throwable t2) {
+                Log.e(TAG, "Ralat mengira panggilan terlepas: " + t2.getMessage());
+            }
         } finally {
             if (cursor != null) {
                 cursor.close();
@@ -236,7 +320,27 @@ public class KantoiBadgeManager {
         try {
             Bundle extras = new Bundle();
             extras.putInt("app_badge_count", count);
+            extras.putString("app_badge_packageName", pkg);
             context.getContentResolver().call(Uri.parse("content://com.android.badge/badge"), "setAppBadgeCount", null, extras);
+        } catch (Throwable ignored) {}
+
+        try {
+            Intent oppoIntent = new Intent("com.oppo.unsettledevent");
+            oppoIntent.putExtra("pakeageName", pkg); // Typo rasmi dalam ColorOS framework
+            oppoIntent.putExtra("packageName", pkg);
+            oppoIntent.putExtra("number", count);
+            oppoIntent.putExtra("upgradeNumber", count);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                oppoIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            }
+            context.sendBroadcast(oppoIntent);
+        } catch (Throwable ignored) {}
+
+        try {
+            Intent oppoCountIntent = new Intent("android.intent.action.OPPO_BADGE_COUNT_UPDATE");
+            oppoCountIntent.putExtra("badge_count", count);
+            oppoCountIntent.putExtra("badge_count_package_name", pkg);
+            context.sendBroadcast(oppoCountIntent);
         } catch (Throwable ignored) {}
 
         // 5. Vivo / iQOO (FuntouchOS / OriginOS)

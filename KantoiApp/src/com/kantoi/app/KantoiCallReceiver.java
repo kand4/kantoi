@@ -54,12 +54,20 @@ public class KantoiCallReceiver extends BroadcastReceiver {
 
                     // Kemaskini lencana bilangan panggilan terlepas pada ikon launcher
                     try {
-                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                        KantoiBadgeManager.registerCallLogObserver(context);
+                        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+                        h.postDelayed(new Runnable() {
                             @Override
                             public void run() {
                                 KantoiBadgeManager.updateBadge(context);
                             }
-                        }, 1200);
+                        }, 1000);
+                        h.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                KantoiBadgeManager.updateBadge(context);
+                            }
+                        }, 3000);
                     } catch (Throwable ignored) {}
 
                     if (sWasRingingOrOffhook && sLastCallNumber != null && !sLastCallNumber.trim().isEmpty()) {

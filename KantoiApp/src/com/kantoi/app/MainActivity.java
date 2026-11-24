@@ -277,6 +277,7 @@ public class MainActivity extends Activity {
         updateCallSystemStatusUI();
         updateContactAndSmsStatusUI();
         updateWhatsAppCardStatus();
+        KantoiBadgeManager.registerCallLogObserver(this);
         KantoiBadgeManager.updateBadge(this);
         KantoiThreatEngine.ensureFloatingPill(this);
         if (mCurrentTab == 0) {
@@ -638,30 +639,116 @@ public class MainActivity extends Activity {
         }
 
         if (unreadMissed > 0) {
-            LinearLayout missedBanner = createCard(0xFF450A0A, 0xFFDC2626, 8);
+            // Reka bentuk kad amaran panggilan terlepas profesional & padat (UI/UX Pro Max)
+            LinearLayout missedBanner = new LinearLayout(MainActivity.this);
             missedBanner.setOrientation(LinearLayout.HORIZONTAL);
             missedBanner.setGravity(Gravity.CENTER_VERTICAL);
-            missedBanner.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
-            setMarginTop(missedBanner, 8);
+            missedBanner.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
 
-            TextView tvMissed = new TextView(MainActivity.this);
-            tvMissed.setText("🔔 " + unreadMissed + " Panggilan Terlepas");
-            tvMissed.setTextColor(0xFFFECACA);
-            tvMissed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            tvMissed.setTypeface(Typeface.DEFAULT_BOLD);
-            tvMissed.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-            missedBanner.addView(tvMissed);
+            GradientDrawable bannerBg = new GradientDrawable();
+            bannerBg.setColor(0xFF1E1424); // Dark slate-crimson luxury surface
+            bannerBg.setCornerRadius(dpToPx(12));
+            bannerBg.setStroke(dpToPx(1), 0x80EF4444); // 50% opacity red accent border
+            missedBanner.setBackground(bannerBg);
 
-            Button btnClear = createButton("KOSONGKAN LENCANA", 0xFFDC2626, Color.WHITE);
-            btnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            btnClear.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
+            LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            bannerLp.topMargin = dpToPx(8);
+            bannerLp.bottomMargin = dpToPx(4);
+            missedBanner.setLayoutParams(bannerLp);
+
+            // 1. Ikon Bekas Bulat (Left Icon Container Badge)
+            FrameLayout iconContainer = new FrameLayout(MainActivity.this);
+            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dpToPx(36), dpToPx(36));
+            iconLp.rightMargin = dpToPx(12);
+            iconContainer.setLayoutParams(iconLp);
+
+            GradientDrawable iconBg = new GradientDrawable();
+            iconBg.setShape(GradientDrawable.OVAL);
+            iconBg.setColor(0x26EF4444); // Translucent crimson tint (15%)
+            iconBg.setStroke(dpToPx(1), 0x55EF4444);
+            iconContainer.setBackground(iconBg);
+
+            TextView tvIcon = new TextView(MainActivity.this);
+            tvIcon.setText("🔔");
+            tvIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            tvIcon.setGravity(Gravity.CENTER);
+            FrameLayout.LayoutParams iconTvLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            );
+            iconContainer.addView(tvIcon, iconTvLp);
+            missedBanner.addView(iconContainer);
+
+            // 2. Ruangan Maklumat Teks (Center Column, Weight = 1.0f)
+            LinearLayout textCol = new LinearLayout(MainActivity.this);
+            textCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+            textCol.setLayoutParams(textLp);
+
+            TextView tvTitle = new TextView(MainActivity.this);
+            tvTitle.setText(unreadMissed + (unreadMissed > 1 ? " Panggilan Terlepas Baharu" : " Panggilan Terlepas"));
+            tvTitle.setTextColor(0xFFFFF1F2); // Rose-50 bright
+            tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            tvTitle.setSingleLine(true);
+            tvTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            textCol.addView(tvTitle);
+
+            TextView tvSub = new TextView(MainActivity.this);
+            tvSub.setText("Ketik tanda dibaca untuk padam lencana ikon");
+            tvSub.setTextColor(0xFF94A3B8); // Slate-400
+            tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            tvSub.setSingleLine(true);
+            tvSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            subLp.topMargin = dpToPx(2);
+            tvSub.setLayoutParams(subLp);
+            textCol.addView(tvSub);
+
+            missedBanner.addView(textCol);
+
+            // 3. Butang Tindakan Padat (Action Pill Button)
+            Button btnClear = new Button(MainActivity.this);
+            btnClear.setText("✓ TANDA DIBACA");
+            btnClear.setTextColor(Color.WHITE);
+            btnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            btnClear.setTypeface(Typeface.DEFAULT_BOLD);
+            btnClear.setGravity(Gravity.CENTER);
+            btnClear.setPadding(dpToPx(12), dpToPx(0), dpToPx(12), dpToPx(0));
+
+            GradientDrawable btnBg = new GradientDrawable();
+            btnBg.setColor(0xFFDC2626); // Crimson Red
+            btnBg.setCornerRadius(dpToPx(16)); // Pill shape
+            btnClear.setBackground(btnBg);
+
+            // Elakkan Android default button min dimensions yang memakan ruang
+            btnClear.setMinWidth(0);
+            btnClear.setMinimumWidth(0);
+            btnClear.setMinHeight(0);
+            btnClear.setMinimumHeight(0);
+
+            LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dpToPx(32)
+            );
+            btnLp.leftMargin = dpToPx(8);
+            btnClear.setLayoutParams(btnLp);
+
             btnClear.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     KantoiBadgeManager.markMissedCallsAsRead(MainActivity.this);
+                    Toast.makeText(MainActivity.this, "Lencana panggilan terlepas dikosongkan.", Toast.LENGTH_SHORT).show();
                     loadCallLogsAsync();
                 }
             });
+
             missedBanner.addView(btnClear);
             mCallLogsListContainer.addView(missedBanner);
         }
