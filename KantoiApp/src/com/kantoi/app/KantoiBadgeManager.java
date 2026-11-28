@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.database.Cursor;
@@ -25,6 +26,7 @@ import android.util.Log;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.UUID;
 
 /**
  * Pengurus Lencana Notifikasi KANTOI (Launcher Icon Badge Manager)
@@ -46,6 +48,17 @@ public class KantoiBadgeManager {
 
     public static void clearTestBadgeMode() {
         sIsTestBadgeMode = false;
+    }
+
+    public static synchronized String getOrCreateInternalNonce(Context context) {
+        if (context == null) return "";
+        SharedPreferences prefs = context.getApplicationContext().getSharedPreferences("kantoi_badge_prefs", Context.MODE_PRIVATE);
+        String nonce = prefs.getString("internal_receiver_nonce", null);
+        if (nonce == null || nonce.isEmpty()) {
+            nonce = UUID.randomUUID().toString();
+            prefs.edit().putString("internal_receiver_nonce", nonce).apply();
+        }
+        return nonce;
     }
 
     /**
@@ -386,9 +399,12 @@ public class KantoiBadgeManager {
             }
             PendingIntent pi = PendingIntent.getActivity(context, 8881, mainIntent, pFlags);
 
+            String internalNonce = getOrCreateInternalNonce(context);
+
             // DeleteIntent supaya sapuan (swipe) notifikasi turut membersihkan status belum dibaca di Telecom/CallLog
             Intent dismissIntent = new Intent(context, KantoiMissedCallReceiver.class);
             dismissIntent.setAction(KantoiMissedCallReceiver.ACTION_MISSED_CALL_DISMISSED);
+            dismissIntent.putExtra(KantoiMissedCallReceiver.EXTRA_INTERNAL_NONCE, internalNonce);
             PendingIntent deletePi = PendingIntent.getBroadcast(context, 8882, dismissIntent, pFlags);
 
             Notification.Builder builder;
@@ -421,6 +437,7 @@ public class KantoiBadgeManager {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 Intent markReadIntent = new Intent(context, KantoiMissedCallReceiver.class);
                 markReadIntent.setAction(KantoiMissedCallReceiver.ACTION_MISSED_CALL_MARK_READ);
+                markReadIntent.putExtra(KantoiMissedCallReceiver.EXTRA_INTERNAL_NONCE, internalNonce);
                 PendingIntent markReadPi = PendingIntent.getBroadcast(context, 8883, markReadIntent, pFlags);
                 builder.addAction(new Notification.Action.Builder(null, "✓ Tanda Dibaca", markReadPi).build());
 
@@ -428,6 +445,7 @@ public class KantoiBadgeManager {
                     Intent callBackIntent = new Intent(context, DialerActivity.class);
                     callBackIntent.setAction(Intent.ACTION_DIAL);
                     callBackIntent.setData(Uri.parse("tel:" + Uri.encode(callerNumber.trim())));
+                    callBackIntent.putExtra("from_missed_callback", true);
                     callBackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     PendingIntent callBackPi = PendingIntent.getActivity(context, 8884, callBackIntent, pFlags);
                     builder.addAction(new Notification.Action.Builder(null, "📞 Panggil Balik", callBackPi).build());

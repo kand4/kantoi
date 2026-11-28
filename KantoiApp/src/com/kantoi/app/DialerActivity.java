@@ -61,6 +61,10 @@ public class DialerActivity extends Activity {
         super.onCreate(savedInstanceState);
         mEngine = KantoiThreatEngine.getInstance(this);
         mVibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (getIntent() != null && getIntent().getBooleanExtra("from_missed_callback", false)) {
+            getIntent().removeExtra("from_missed_callback");
+            KantoiBadgeManager.markMissedCallsAsRead(this);
+        }
         loadContactsForT9();
 
         LinearLayout mainLayout = new LinearLayout(this);

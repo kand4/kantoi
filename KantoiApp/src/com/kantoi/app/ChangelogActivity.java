@@ -94,11 +94,34 @@ public class ChangelogActivity extends Activity {
         });
         root.addView(btnGithub);
 
+        // ==================== VERSION 1.20.4 ====================
+        LinearLayout cardV1204 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        cardV1204.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        LinearLayout v1204Header = createVersionHeader("VERSI 1.20.4 (TERKINI)", "28 NOVEMBER 2026", 0xFF00D4FF);
+        cardV1204.addView(v1204Header);
+
+        TextView tvV1204Content = new TextView(this);
+        tvV1204Content.setText(
+            "🛡️ 1. Pengukuhan Keselamatan & Ketepatan Lencana Widget (Code Review Audit):\n" +
+            "   • Menambah nonce keselamatan dalaman untuk tindakan notifikasi & penyelarasan muktamad dengan rekod CallLog sistem.\n" +
+            "   • Membaiki kiraan Widget 1×1 agar sentiasa mengikut nilai CallLog sebenar (mengelak nombor lapuk selepas disemak di aplikasi lain).\n" +
+            "   • Mengetik '📞 Panggil Balik' dari notifikasi dan keluar ke skrin utama (onStop) kini membersihkan lencana & notifikasi secara konsisten tanpa konflik dialog."
+        );
+        tvV1204Content.setTextColor(0xFFCBD5E1);
+        tvV1204Content.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvV1204Content.setLineSpacing(dpToPx(4), 1.15f);
+        setMarginTop(tvV1204Content, 10);
+        cardV1204.addView(tvV1204Content);
+
+        setMarginTop(cardV1204, 14);
+        root.addView(cardV1204);
+
         // ==================== VERSION 1.20.3 ====================
-        LinearLayout cardV1203 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        LinearLayout cardV1203 = createCard(0xFF141422, 0xFF38BDF8, 12);
         cardV1203.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
 
-        LinearLayout v1203Header = createVersionHeader("VERSI 1.20.3 (TERKINI)", "28 NOVEMBER 2026", 0xFF00D4FF);
+        LinearLayout v1203Header = createVersionHeader("VERSI 1.20.3", "28 NOVEMBER 2026", 0xFF38BDF8);
         cardV1203.addView(v1203Header);
 
         TextView tvV1203Content = new TextView(this);

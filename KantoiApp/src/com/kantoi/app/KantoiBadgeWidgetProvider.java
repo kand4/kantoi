@@ -1,5 +1,6 @@
 package com.kantoi.app;
 
+import android.Manifest;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -7,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -72,8 +74,9 @@ public class KantoiBadgeWidgetProvider extends AppWidgetProvider {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             return prefs.getInt(KEY_WIDGET_COUNT, 0);
         }
-        int live = KantoiBadgeManager.getUnreadMissedCallsCount(context);
-        if (live > 0) return live;
+        if (context.checkCallingOrSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
+            return KantoiBadgeManager.getUnreadMissedCallsCount(context);
+        }
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getInt(KEY_WIDGET_COUNT, 0);
     }

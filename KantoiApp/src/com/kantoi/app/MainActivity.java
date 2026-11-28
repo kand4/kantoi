@@ -273,6 +273,16 @@ public class MainActivity extends Activity {
                     public void run() {
                         mViewedUnreadMissedCalls = false;
                         KantoiBadgeManager.markMissedCallsAsRead(MainActivity.this);
+                        if (!isFinishing() && mCurrentTab == 0) {
+                            mMainHandler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (!isFinishing() && mCurrentTab == 0) {
+                                        loadCallLogsAsync();
+                                    }
+                                }
+                            }, 250);
+                        }
                     }
                 }, 400);
             } else {
@@ -332,10 +342,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() {
-        super.onPause();
-        // Apabila pengguna selesai menyemak sejarah panggilan terlepas dan keluar ke skrin utama, kosongkan nombor lencana secara automatik
-        if (mViewedUnreadMissedCalls && !KantoiBadgeManager.isTestBadgeMode()) {
+    protected void onStop() {
+        super.onStop();
+        // Apabila pengguna benar-benar meninggalkan aplikasi ke skrin utama (bukan sekadar dialog/rotasi) selepas menyemak Sejarah Panggilan, kosongkan nombor lencana
+        if (mViewedUnreadMissedCalls && !isChangingConfigurations() && !KantoiBadgeManager.isTestBadgeMode()) {
             mViewedUnreadMissedCalls = false;
             KantoiBadgeManager.markMissedCallsAsRead(this);
         }

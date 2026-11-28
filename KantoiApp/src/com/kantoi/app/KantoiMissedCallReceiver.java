@@ -1,9 +1,10 @@
 package com.kantoi.app;
 
+import android.Manifest;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
+import android.content.pm.PackageManager;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
@@ -23,6 +24,7 @@ public class KantoiMissedCallReceiver extends BroadcastReceiver {
 
     public static final String ACTION_MISSED_CALL_DISMISSED = "com.kantoi.app.ACTION_MISSED_CALL_DISMISSED";
     public static final String ACTION_MISSED_CALL_MARK_READ = "com.kantoi.app.ACTION_MISSED_CALL_MARK_READ";
+    public static final String EXTRA_INTERNAL_NONCE = "extra_internal_nonce";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -42,22 +44,18 @@ public class KantoiMissedCallReceiver extends BroadcastReceiver {
                 KantoiBadgeManager.updateBadgeWithCount(appContext, telecomCount, phoneNumber);
             }
 
-            // Gunakan goAsync() supaya proses latar belakang kekal aktif sehingga semakan CallLog selesai
+            // Gunakan goAsync() supaya proses latar belakang kekal aktif sehingga semakan & penyelarasan CallLog selesai
+            // Ini turut menangkis siaran palsu luar kerana kiraan akhir diselaraskan dengan CallLog sistem yang sah.
             final PendingResult pendingResult = goAsync();
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        if (telecomCount < 0) {
-                            Thread.sleep(400);
+                        Thread.sleep(400);
+                        if (appContext.checkCallingOrSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
                             KantoiBadgeManager.updateBadgeSync(appContext, phoneNumber);
-                        } else if (telecomCount > 0) {
-                            // Pastikan juga CallLog disegerakkan sekiranya bilangan CallLog lebih terkini
-                            Thread.sleep(400);
-                            int callLogCount = KantoiBadgeManager.getUnreadMissedCallsCount(appContext);
-                            if (callLogCount > telecomCount) {
-                                KantoiBadgeManager.updateBadgeWithCount(appContext, callLogCount, phoneNumber);
-                            }
+                        } else if (telecomCount < 0) {
+                            KantoiBadgeManager.updateBadgeSync(appContext, phoneNumber);
                         }
                     } catch (Throwable t) {
                         Log.e(TAG, "Ralat goAsync SHOW_MISSED_CALLS_NOTIFICATION: " + t.getMessage());
@@ -70,6 +68,12 @@ public class KantoiMissedCallReceiver extends BroadcastReceiver {
             }).start();
 
         } else if (ACTION_MISSED_CALL_DISMISSED.equals(action) || ACTION_MISSED_CALL_MARK_READ.equals(action)) {
+            String expectedNonce = KantoiBadgeManager.getOrCreateInternalNonce(appContext);
+            String providedNonce = intent.getStringExtra(EXTRA_INTERNAL_NONCE);
+            if (expectedNonce == null || !expectedNonce.equals(providedNonce)) {
+                Log.w(TAG, "Siaran dalaman ditolak: nonce keselamatan tidak sah.");
+                return;
+            }
             Log.i(TAG, "Notifikasi panggilan terlepas dibersihkan/ditanda dibaca: " + action);
             final PendingResult pendingResult = goAsync();
             new Thread(new Runnable() {

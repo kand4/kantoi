@@ -1,0 +1,3 @@
+- Hardened internal receiver nonce verification and authoritative CallLog badge reconciliation.
+- Fixed stale fallback count in 1x1 widget when READ_CALL_LOG permission is granted.
+- Automatic badge/notification clearance on Call Back action and safe onStop() lifecycle handling.

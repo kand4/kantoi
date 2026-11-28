@@ -1,0 +1,3 @@
+- Pengukuhan keselamatan nonce dalaman pada penerima notifikasi & penyelarasan kiraan muktamad CallLog.
+- Pembaikan kiraan Widget 1x1 agar tiada baki nombor lapuk selepas panggilan disemak.
+- Pembersihan automatik lencana melalui butang '📞 Panggil Balik' dan kitaran onStop() yang lebih tepat.
