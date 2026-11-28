@@ -5842,7 +5842,6 @@ def format_channel_approved_post(rep, admin_username):
     bank_account = rep.get("bank_account") or "Tiada"
     victim_loss = rep.get("victim_loss")
     evidence_text = rep.get("evidence_text") or ""
-    reviewed_by = admin_username or rep.get("reviewed_by") or "Pentadbir KANTOI"
     qr_data = rep.get("qr_data")
     tactic = rep.get("tactic") or "Laporan Komuniti Disahkan"
     
@@ -5857,7 +5856,7 @@ def format_channel_approved_post(rep, admin_username):
                 "━━━━━━━━━━━━━━━━━━━━━━━━━━",
                 f"🛡️ <b>STATUS:</b> 🚨 <b>SAH SEBAGAI ANCAMAN PENIPUAN (DILULUSKAN MOD)</b>",
                 f"🆔 <b>Rujukan Kes:</b> <code>{html.escape(str(rep_id))}</code>",
-                f"🛡️ <b>Pengesahan:</b> Disahkan Oleh Pentadbir KANTOI (@{html.escape(str(reviewed_by))})",
+                "🛡️ <b>Pengesahan:</b> Disahkan Oleh Admin / Mod",
                 ""
             ])
         lines.append(raw_rep)
@@ -5889,7 +5888,7 @@ def format_channel_approved_post(rep, admin_username):
         "━━━━━━━━━━━━━━━━━━━━━━━━━━",
         f"🛡️ <b>STATUS:</b> 🚨 <b>SAH SEBAGAI ANCAMAN PENIPUAN (DILULUSKAN MOD)</b>",
         f"🆔 <b>Rujukan Kes:</b> <code>{html.escape(str(rep_id))}</code>",
-        f"🛡️ <b>Pengesahan:</b> Disahkan Oleh Pentadbir KANTOI (@{html.escape(str(reviewed_by))})",
+        "🛡️ <b>Pengesahan:</b> Disahkan Oleh Admin / Mod",
         ""
     ]
     
