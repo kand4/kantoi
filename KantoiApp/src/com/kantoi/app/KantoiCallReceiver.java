@@ -52,22 +52,25 @@ public class KantoiCallReceiver extends BroadcastReceiver {
                 } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
                     KantoiThreatEngine.removeFloatingAlertBanner();
 
-                    // Kemaskini lencana bilangan panggilan terlepas pada ikon launcher
+                    // Kemaskini lencana bilangan panggilan terlepas pada ikon launcher dengan goAsync() agar tidak dimatikan OS
                     try {
-                        KantoiBadgeManager.registerCallLogObserver(context);
-                        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-                        h.postDelayed(new Runnable() {
+                        final Context appContext = context.getApplicationContext();
+                        KantoiBadgeManager.registerCallLogObserver(appContext);
+                        final PendingResult pendingResult = goAsync();
+                        new Thread(new Runnable() {
                             @Override
                             public void run() {
-                                KantoiBadgeManager.updateBadge(context);
+                                try {
+                                    Thread.sleep(1000);
+                                    KantoiBadgeManager.updateBadgeSync(appContext, null);
+                                } catch (Throwable ignored) {
+                                } finally {
+                                    try {
+                                        pendingResult.finish();
+                                    } catch (Throwable ignored) {}
+                                }
                             }
-                        }, 1000);
-                        h.postDelayed(new Runnable() {
-                            @Override
-                            public void run() {
-                                KantoiBadgeManager.updateBadge(context);
-                            }
-                        }, 3000);
+                        }).start();
                     } catch (Throwable ignored) {}
 
                     if (sWasRingingOrOffhook && sLastCallNumber != null && !sLastCallNumber.trim().isEmpty()) {

@@ -484,6 +484,26 @@ public class MainActivity extends Activity {
         btnTestBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (!KantoiBadgeManager.areNotificationsAllowed(MainActivity.this)) {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("🔔 Notifikasi Belum Dibenarkan")
+                        .setMessage("Pelancar Android/ColorOS memerlukan kebenaran Notifikasi dan tetapan Lencana Ikon ('Nombor') untuk memaparkan bilangan panggilan terlepas pada ikon KANTOI.\n\nKetik 'BUKA TETAPAN' untuk aktifkan sekarang.")
+                        .setPositiveButton("BUKA TETAPAN", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                try {
+                                    Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                                    startActivity(intent);
+                                } catch (Throwable t) {
+                                    Toast.makeText(MainActivity.this, "Sila buka Tetapan > Aplikasi > KANTOI > Notifikasi.", Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        })
+                        .setNegativeButton("TUTUP", null)
+                        .show();
+                    return;
+                }
                 KantoiBadgeManager.testBadge(MainActivity.this, 1);
                 Toast.makeText(MainActivity.this, "🔔 Lencana ujian nombor '1' dihantar ke ikon Kantoi!\nTekan butang Home untuk semak lencana pada ikon aplikasi.", Toast.LENGTH_LONG).show();
             }

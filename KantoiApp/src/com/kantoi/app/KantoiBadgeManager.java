@@ -20,6 +20,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.CallLog;
 import android.provider.Settings;
+import android.telecom.TelecomManager;
 import android.util.Log;
 
 import java.lang.reflect.Field;
@@ -189,6 +190,88 @@ public class KantoiBadgeManager {
     }
 
     /**
+     * Semak sama ada kebenaran notifikasi sistem (termasuk lencana pelancar) dibenarkan oleh pengguna/OS
+     */
+    public static boolean areNotificationsAllowed(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (context.checkCallingOrSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                return nm.areNotificationsEnabled();
+            }
+        } catch (Throwable ignored) {}
+        return true;
+    }
+
+    /**
+     * Dapatkan maklumat ringkas pemanggil terakhir daripada rekod panggilan terlepas yang belum dibaca
+     */
+    private static String[] getLatestUnreadMissedCallInfo(Context context) {
+        if (context == null) return null;
+        if (context.checkCallingOrSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
+        Cursor cursor = null;
+        try {
+            String selection = CallLog.Calls.TYPE + " = " + CallLog.Calls.MISSED_TYPE + " AND (" + CallLog.Calls.IS_READ + " = 0 OR " + CallLog.Calls.NEW + " = 1)";
+            cursor = context.getContentResolver().query(
+                CallLog.Calls.CONTENT_URI,
+                new String[] { CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME },
+                selection,
+                null,
+                CallLog.Calls.DATE + " DESC LIMIT 1"
+            );
+            if (cursor != null && cursor.moveToFirst()) {
+                String num = cursor.getString(0);
+                String name = cursor.getString(1);
+                return new String[] { num, name };
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tandakan semua panggilan terlepas sebagai sudah dilihat / dibaca dan bersihkan lencana (Synchronous)
+     */
+    public static void markMissedCallsAsReadSync(Context context) {
+        if (context == null) return;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(CallLog.Calls.IS_READ, 1);
+            cv.put(CallLog.Calls.NEW, 0);
+
+            context.getContentResolver().update(
+                CallLog.Calls.CONTENT_URI,
+                cv,
+                CallLog.Calls.TYPE + " = ? AND (" + CallLog.Calls.IS_READ + " = 0 OR " + CallLog.Calls.NEW + " = 1)",
+                new String[] { String.valueOf(CallLog.Calls.MISSED_TYPE) }
+            );
+        } catch (Throwable ignored) {}
+
+        // Kosongkan juga notifikasi panggilan terlepas pada Android Telecom jika KANTOI ialah Default Phone App
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                TelecomManager tm = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+                if (tm != null && context.getPackageName().equals(tm.getDefaultDialerPackage())) {
+                    tm.cancelMissedCallsNotification();
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        updateBadgeWithCount(context, 0, null);
+    }
+
+    /**
      * Tandakan semua panggilan terlepas sebagai sudah dilihat / dibaca dan bersihkan lencana
      */
     public static void markMissedCallsAsRead(final Context context) {
@@ -196,21 +279,22 @@ public class KantoiBadgeManager {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                try {
-                    ContentValues cv = new ContentValues();
-                    cv.put(CallLog.Calls.IS_READ, 1);
-                    cv.put(CallLog.Calls.NEW, 0);
-
-                    context.getContentResolver().update(
-                        CallLog.Calls.CONTENT_URI,
-                        cv,
-                        CallLog.Calls.TYPE + " = ? AND (" + CallLog.Calls.IS_READ + " = 0 OR " + CallLog.Calls.NEW + " = 1)",
-                        new String[] { String.valueOf(CallLog.Calls.MISSED_TYPE) }
-                    );
-                } catch (Throwable ignored) {}
-                updateBadgeWithCount(context, 0);
+                markMissedCallsAsReadSync(context);
             }
         }).start();
+    }
+
+    /**
+     * Kemaskini lencana secara segerak berasaskan bilangan panggilan terlepas semasa di CallLog
+     */
+    public static void updateBadgeSync(Context context, String latestNumber) {
+        if (context == null) return;
+        try {
+            int count = getUnreadMissedCallsCount(context);
+            updateBadgeWithCount(context, count, latestNumber);
+        } catch (Throwable t) {
+            Log.e(TAG, "Ralat updateBadgeSync: " + t.getMessage(), t);
+        }
     }
 
     /**
@@ -221,12 +305,7 @@ public class KantoiBadgeManager {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                try {
-                    int count = getUnreadMissedCallsCount(context);
-                    updateBadgeWithCount(context, count);
-                } catch (Throwable t) {
-                    Log.e(TAG, "Ralat updateBadge: " + t.getMessage(), t);
-                }
+                updateBadgeSync(context, null);
             }
         }).start();
     }
@@ -235,6 +314,13 @@ public class KantoiBadgeManager {
      * Kemaskini nombor lencana secara langsung pada semua pelancar OEM & Standard Android
      */
     public static void updateBadgeWithCount(Context context, int count) {
+        updateBadgeWithCount(context, count, null);
+    }
+
+    /**
+     * Kemaskini nombor lencana dan notifikasi panggilan terlepas rasmi berserta maklumat pemanggil
+     */
+    public static void updateBadgeWithCount(Context context, int count, String latestNumber) {
         if (context == null) return;
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -250,6 +336,24 @@ public class KantoiBadgeManager {
             return;
         }
 
+        // Dapatkan butiran pemanggil terlepas terkini untuk notifikasi yang lebih bermakna
+        String callerNumber = latestNumber;
+        String callerName = null;
+        if (callerNumber == null || callerNumber.trim().isEmpty()) {
+            String[] info = getLatestUnreadMissedCallInfo(context);
+            if (info != null) {
+                callerNumber = info[0];
+                callerName = info[1];
+            }
+        }
+        String displayBody = "Ketik untuk menyemak log panggilan di KANTOI.";
+        if (callerNumber != null && !callerNumber.trim().isEmpty()) {
+            String label = (callerName != null && !callerName.trim().isEmpty())
+                ? (callerName.trim() + " (" + callerNumber.trim() + ")")
+                : callerNumber.trim();
+            displayBody = "Daripada: " + label;
+        }
+
         // Bina notifikasi standard Android 8.0+ dengan setShowBadge dan setNumber
         try {
             Intent mainIntent = new Intent(context, MainActivity.class);
@@ -262,6 +366,11 @@ public class KantoiBadgeManager {
             }
             PendingIntent pi = PendingIntent.getActivity(context, 8881, mainIntent, pFlags);
 
+            // DeleteIntent supaya sapuan (swipe) notifikasi turut membersihkan status belum dibaca di Telecom/CallLog
+            Intent dismissIntent = new Intent(context, KantoiMissedCallReceiver.class);
+            dismissIntent.setAction(KantoiMissedCallReceiver.ACTION_MISSED_CALL_DISMISSED);
+            PendingIntent deletePi = PendingIntent.getBroadcast(context, 8882, dismissIntent, pFlags);
+
             Notification.Builder builder;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 builder = new Notification.Builder(context, BADGE_CHANNEL_ID);
@@ -271,10 +380,11 @@ public class KantoiBadgeManager {
 
             builder.setSmallIcon(R.drawable.ic_stat_call) // Monochrome silhouette icon rasmi
                 .setContentTitle(count + " Panggilan Terlepas")
-                .setContentText("Ketik untuk menyemak log panggilan di KANTOI.")
+                .setContentText(displayBody)
                 .setNumber(count) // Inilah fungsi rasmi Android untuk menetapkan nombor lencana pada ikon launcher
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
+                .setDeleteIntent(deletePi)
                 .setContentIntent(pi);
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -285,6 +395,23 @@ public class KantoiBadgeManager {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 builder.setBadgeIconType(Notification.BADGE_ICON_SMALL);
+            }
+
+            // Tindakan Pantas Notifikasi: Tanda Dibaca & Panggil Balik
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent markReadIntent = new Intent(context, KantoiMissedCallReceiver.class);
+                markReadIntent.setAction(KantoiMissedCallReceiver.ACTION_MISSED_CALL_MARK_READ);
+                PendingIntent markReadPi = PendingIntent.getBroadcast(context, 8883, markReadIntent, pFlags);
+                builder.addAction(new Notification.Action.Builder(null, "✓ Tanda Dibaca", markReadPi).build());
+
+                if (callerNumber != null && !callerNumber.trim().isEmpty()) {
+                    Intent callBackIntent = new Intent(context, DialerActivity.class);
+                    callBackIntent.setAction(Intent.ACTION_DIAL);
+                    callBackIntent.setData(Uri.parse("tel:" + Uri.encode(callerNumber.trim())));
+                    callBackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    PendingIntent callBackPi = PendingIntent.getActivity(context, 8884, callBackIntent, pFlags);
+                    builder.addAction(new Notification.Action.Builder(null, "📞 Panggil Balik", callBackPi).build());
+                }
             }
 
             Notification notif = builder.build();
@@ -345,6 +472,7 @@ public class KantoiBadgeManager {
             Bundle extras = new Bundle();
             extras.putInt("app_badge_count", colorOsCount);
             extras.putString("app_badge_packageName", pkg);
+            extras.putString("app_badge_className", cls);
             context.getContentResolver().call(Uri.parse("content://com.android.badge/badge"), "setAppBadgeCount", null, extras);
         } catch (Throwable ignored) {}
 

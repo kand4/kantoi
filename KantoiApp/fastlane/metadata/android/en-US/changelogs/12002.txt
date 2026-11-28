@@ -1,0 +1,4 @@
+- Added official Android Telecom SHOW_MISSED_CALLS_NOTIFICATION receiver so missed call badges route to KANTOI instead of falling back to the stock Phone app.
+- Missed call notifications now display caller name/number with quick Mark Read and Call Back actions.
+- Background-safe goAsync() broadcast handling and TelecomManager.cancelMissedCallsNotification() sync.
+- 1-tap diagnostic prompt to App Notification Settings if notifications/badges are disabled.

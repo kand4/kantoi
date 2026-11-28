@@ -220,12 +220,16 @@ public class KantoiInCallService extends InCallService {
 
         // Kemaskini lencana notifikasi pada ikon launcher (jika ada panggilan terlepas)
         try {
-            mHandler.postDelayed(new Runnable() {
+            final Context appContext = getApplicationContext();
+            new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    KantoiBadgeManager.updateBadge(KantoiInCallService.this);
+                    try {
+                        Thread.sleep(600);
+                        KantoiBadgeManager.updateBadgeSync(appContext, null);
+                    } catch (Throwable ignored) {}
                 }
-            }, 1200);
+            }).start();
         } catch (Throwable ignored) {}
     }
 

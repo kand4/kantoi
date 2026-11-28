@@ -94,11 +94,38 @@ public class ChangelogActivity extends Activity {
         });
         root.addView(btnGithub);
 
+        // ==================== VERSION 1.20.2 ====================
+        LinearLayout cardV1202 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        cardV1202.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        LinearLayout v1202Header = createVersionHeader("VERSI 1.20.2 (TERKINI)", "28 NOVEMBER 2026", 0xFF00D4FF);
+        cardV1202.addView(v1202Header);
+
+        TextView tvV1202Content = new TextView(this);
+        tvV1202Content.setText(
+            "📞 1. Pengambilalihan Penuh Panggilan Terlepas Android Telecom (SHOW_MISSED_CALLS_NOTIFICATION):\n" +
+            "   • Menambah penerima rasmi 'KantoiMissedCallReceiver' untuk memintas siaran 'android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION'.\n" +
+            "   • Menghalang Android/ColorOS daripada jatuh semula (fallback) ke ikon aplikasi Phone asal apabila KANTOI menjadi Aplikasi Telefon Lalai.\n\n" +
+            "🔔 2. Notifikasi & Lencana Pemanggil Pintar + Tindakan Pantas:\n" +
+            "   • Notifikasi panggilan terlepas kini memaparkan nama/nombor pemanggil sebenar beserta butang pantas '✓ Tanda Dibaca' dan '📞 Panggil Balik'.\n" +
+            "   • Menyelaraskan TelecomManager.cancelMissedCallsNotification() dan penggunaan goAsync() agar lencana sentiasa dikemaskini walaupun aplikasi ditutup.\n\n" +
+            "⚙️ 3. Pintasan Diagnostik Kebenaran Notifikasi ColorOS:\n" +
+            "   • Semakan automatik status notifikasi pada butang '🧪 UJI LENCANA' berserta pautan 1-ketik ke Tetapan Notifikasi & Lencana telefon."
+        );
+        tvV1202Content.setTextColor(0xFFCBD5E1);
+        tvV1202Content.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvV1202Content.setLineSpacing(dpToPx(4), 1.15f);
+        setMarginTop(tvV1202Content, 10);
+        cardV1202.addView(tvV1202Content);
+
+        setMarginTop(cardV1202, 14);
+        root.addView(cardV1202);
+
         // ==================== VERSION 1.20.1 ====================
-        LinearLayout cardV1201 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        LinearLayout cardV1201 = createCard(0xFF141422, 0xFF38BDF8, 12);
         cardV1201.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
 
-        LinearLayout v1201Header = createVersionHeader("VERSI 1.20.1 (TERKINI)", "24 NOVEMBER 2026", 0xFF00D4FF);
+        LinearLayout v1201Header = createVersionHeader("VERSI 1.20.1", "24 NOVEMBER 2026", 0xFF38BDF8);
         cardV1201.addView(v1201Header);
 
         TextView tvV1201Content = new TextView(this);

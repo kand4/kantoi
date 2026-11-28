@@ -1,0 +1,4 @@
+- Menambah penerima rasmi SHOW_MISSED_CALLS_NOTIFICATION Android Telecom supaya nombor lencana panggilan terlepas dipaparkan di ikon KANTOI dan tidak jatuh ke aplikasi Phone asal.
+- Notifikasi panggilan terlepas kini menyertakan nama/nombor pemanggil berserta butang tindakan pantas Tanda Dibaca dan Panggil Balik.
+- Penggunaan goAsync() pada BroadcastReceiver dan penyelarasan TelecomManager.cancelMissedCallsNotification().
+- Pintasan 1-ketik ke Tetapan Notifikasi telefon jika kebenaran notifikasi/lencana belum diaktifkan.
