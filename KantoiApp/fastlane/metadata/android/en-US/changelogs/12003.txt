@@ -1,0 +1,3 @@
+- New 1x1 KANTOI Home Screen Icon Widget displaying real-time red missed call badge counts (1, 3, 5, 99+), bypassing ColorOS/OEM launcher numeric badge whitelists.
+- 1-tap widget pin prompt right from the Calls tab.
+- Automatic badge & notification clearance as soon as missed call notifications are opened or Call History is reviewed.

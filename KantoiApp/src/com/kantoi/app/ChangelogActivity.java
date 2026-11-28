@@ -94,11 +94,36 @@ public class ChangelogActivity extends Activity {
         });
         root.addView(btnGithub);
 
+        // ==================== VERSION 1.20.3 ====================
+        LinearLayout cardV1203 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        cardV1203.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
+
+        LinearLayout v1203Header = createVersionHeader("VERSI 1.20.3 (TERKINI)", "28 NOVEMBER 2026", 0xFF00D4FF);
+        cardV1203.addView(v1203Header);
+
+        TextView tvV1203Content = new TextView(this);
+        tvV1203Content.setText(
+            "📌 1. Widget Ikon Pintas 1×1 KANTOI dengan Lencana Nombor Sebenar (ColorOS-Proof):\n" +
+            "   • Memaparkan ikon squircle KANTOI lengkap dengan bulatan merah bernombor panggilan terlepas sebenar (1, 3, 5, 99+) terus di skrin utama.\n" +
+            "   • Bebas daripada sekatan whitelist lencana nombor pelancar Oppo/ColorOS tanpa memerlukan root atau pelancar pihak ketiga.\n" +
+            "   • Sokongan pemasangan pantas 1-ketik (+ PASANG) terus dari tab Panggilan.\n\n" +
+            "🧹 2. Pembersihan Lencana Automatik Selepas Disemak:\n" +
+            "   • Sebaik sahaja pengguna membuka notifikasi panggilan terlepas, mengetik '✓ Tanda Dibaca', menyapu notifikasi, atau menyemak senarai Sejarah Panggilan, nombor lencana pada notifikasi dan widget dipadamkan serta-merta."
+        );
+        tvV1203Content.setTextColor(0xFFCBD5E1);
+        tvV1203Content.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvV1203Content.setLineSpacing(dpToPx(4), 1.15f);
+        setMarginTop(tvV1203Content, 10);
+        cardV1203.addView(tvV1203Content);
+
+        setMarginTop(cardV1203, 14);
+        root.addView(cardV1203);
+
         // ==================== VERSION 1.20.2 ====================
-        LinearLayout cardV1202 = createCard(0xFF141422, 0xFF00D4FF, 12);
+        LinearLayout cardV1202 = createCard(0xFF141422, 0xFF38BDF8, 12);
         cardV1202.setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14));
 
-        LinearLayout v1202Header = createVersionHeader("VERSI 1.20.2 (TERKINI)", "28 NOVEMBER 2026", 0xFF00D4FF);
+        LinearLayout v1202Header = createVersionHeader("VERSI 1.20.2", "28 NOVEMBER 2026", 0xFF38BDF8);
         cardV1202.addView(v1202Header);
 
         TextView tvV1202Content = new TextView(this);

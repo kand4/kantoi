@@ -38,6 +38,15 @@ public class KantoiBadgeManager {
     public static final int BADGE_NOTIFICATION_ID = 888101;
 
     private static ContentObserver sCallLogObserver = null;
+    private static volatile boolean sIsTestBadgeMode = false;
+
+    public static boolean isTestBadgeMode() {
+        return sIsTestBadgeMode;
+    }
+
+    public static void clearTestBadgeMode() {
+        sIsTestBadgeMode = false;
+    }
 
     /**
      * Memastikan Saluran Notifikasi Lencana Disediakan dengan Betul.
@@ -245,6 +254,7 @@ public class KantoiBadgeManager {
      */
     public static void markMissedCallsAsReadSync(Context context) {
         if (context == null) return;
+        sIsTestBadgeMode = false;
         try {
             ContentValues cv = new ContentValues();
             cv.put(CallLog.Calls.IS_READ, 1);
@@ -291,6 +301,11 @@ public class KantoiBadgeManager {
         if (context == null) return;
         try {
             int count = getUnreadMissedCallsCount(context);
+            if (count > 0) {
+                sIsTestBadgeMode = false;
+            } else if (sIsTestBadgeMode) {
+                return;
+            }
             updateBadgeWithCount(context, count, latestNumber);
         } catch (Throwable t) {
             Log.e(TAG, "Ralat updateBadgeSync: " + t.getMessage(), t);
@@ -328,13 +343,17 @@ public class KantoiBadgeManager {
         ensureBadgeChannel(context);
 
         if (count <= 0) {
-            // Padam notifikasi lencana jika tiada panggilan terlepas
+            // Padam notifikasi lencana & widget skrin utama jika tiada panggilan terlepas
             try {
                 nm.cancel(BADGE_NOTIFICATION_ID);
             } catch (Throwable ignored) {}
+            KantoiBadgeWidgetProvider.updateWidgetsWithCount(context, 0);
             sendAllOemBadges(context, 0, null);
             return;
         }
+
+        // Kemaskini lencana nombor pada Widget Skrin Utama 1x1 serta-merta
+        KantoiBadgeWidgetProvider.updateWidgetsWithCount(context, count);
 
         // Dapatkan butiran pemanggil terlepas terkini untuk notifikasi yang lebih bermakna
         String callerNumber = latestNumber;
@@ -359,6 +378,7 @@ public class KantoiBadgeManager {
             Intent mainIntent = new Intent(context, MainActivity.class);
             mainIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             mainIntent.putExtra("target_tab", 0); // Buka tab Panggilan
+            mainIntent.putExtra("from_missed_notification", true);
 
             int pFlags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -547,6 +567,7 @@ public class KantoiBadgeManager {
      */
     public static void testBadge(Context context, int testCount) {
         if (context == null) return;
-        updateBadgeWithCount(context, testCount > 0 ? testCount : 1);
+        sIsTestBadgeMode = true;
+        updateBadgeWithCount(context, testCount > 0 ? testCount : 1, null);
     }
 }

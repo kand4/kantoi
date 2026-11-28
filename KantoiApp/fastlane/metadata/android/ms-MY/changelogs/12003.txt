@@ -1,0 +1,3 @@
+- Widget Ikon Pintas 1x1 KANTOI baharu dengan lencana nombor panggilan terlepas merah sebenar (1, 3, 5, 99+) untuk mengatasi sekatan whitelist pelancar ColorOS/OEM.
+- Pemasangan pantas 1-ketik terus dari skrin utama aplikasi.
+- Pembersihan automatik lencana dan notifikasi sebaik sahaja pengguna membuka notifikasi atau selesai menyemak siapa yang misscall di Sejarah Panggilan.

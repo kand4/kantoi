@@ -5,8 +5,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.app.role.RoleManager;
+import android.appwidget.AppWidgetManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -115,6 +117,8 @@ public class MainActivity extends Activity {
     private EditText mEtSearchPhone;
     private LinearLayout mSearchResultCard;
     private TextView mTvSearchResult;
+    private LinearLayout mWidgetPromoBanner;
+    private boolean mViewedUnreadMissedCalls = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -245,10 +249,37 @@ public class MainActivity extends Activity {
 
         // Set default tab to Calls / Recents
         selectTab(0);
+        handleMissedCallLaunchIntent(it);
         updateCallSystemStatusUI();
         updateContactAndSmsStatusUI();
         KantoiBadgeManager.updateBadge(this);
         runSilentWhatsAppScan();
+    }
+
+    private void handleMissedCallLaunchIntent(Intent intent) {
+        if (intent == null) return;
+        boolean fromNotif = intent.getBooleanExtra("from_missed_notification", false);
+        boolean fromWidget = intent.getBooleanExtra("from_widget", false);
+        if (fromNotif || fromWidget) {
+            intent.removeExtra("from_missed_notification");
+            intent.removeExtra("from_widget");
+            selectTab(0);
+            KantoiBadgeManager.clearTestBadgeMode();
+            mViewedUnreadMissedCalls = true;
+            if (fromNotif) {
+                // Pengguna mengetik notifikasi panggilan terlepas: kosongkan lencana & tandakan dibaca selepas skrin dimuatkan
+                mMainHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        mViewedUnreadMissedCalls = false;
+                        KantoiBadgeManager.markMissedCallsAsRead(MainActivity.this);
+                    }
+                }, 400);
+            } else {
+                // Dibuka melalui Widget 1x1: kosongkan lencana ujian jika aktif; panggilan terlepas sebenar dikosongkan apabila pengguna selesai menyemak (onPause / butang)
+                KantoiBadgeManager.updateBadge(this);
+            }
+        }
     }
 
     @Override
@@ -263,6 +294,7 @@ public class MainActivity extends Activity {
                 selectTab(1);
                 intent.removeExtra("extra_open_defense_tab");
             }
+            handleMissedCallLaunchIntent(intent);
         }
     }
 
@@ -273,6 +305,7 @@ public class MainActivity extends Activity {
             selectTab(1);
             getIntent().removeExtra("extra_open_defense_tab");
         }
+        handleMissedCallLaunchIntent(getIntent());
         mEngine.preloadDeviceContactsAsync();
         mEngine.checkAndAutoSyncTelegramAsync(this, false);
 
@@ -283,6 +316,10 @@ public class MainActivity extends Activity {
             }
         }
 
+        if (mWidgetPromoBanner != null) {
+            mWidgetPromoBanner.setVisibility(KantoiBadgeWidgetProvider.hasActiveWidgets(this) ? View.GONE : View.VISIBLE);
+        }
+
         updateCallSystemStatusUI();
         updateContactAndSmsStatusUI();
         updateWhatsAppCardStatus();
@@ -291,6 +328,16 @@ public class MainActivity extends Activity {
         KantoiThreatEngine.ensureFloatingPill(this);
         if (mCurrentTab == 0) {
             loadCallLogsAsync();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Apabila pengguna selesai menyemak sejarah panggilan terlepas dan keluar ke skrin utama, kosongkan nombor lencana secara automatik
+        if (mViewedUnreadMissedCalls && !KantoiBadgeManager.isTestBadgeMode()) {
+            mViewedUnreadMissedCalls = false;
+            KantoiBadgeManager.markMissedCallsAsRead(this);
         }
     }
 
@@ -409,6 +456,51 @@ public class MainActivity extends Activity {
 
         layout.addView(searchContainer);
 
+        // Compact 1x1 Badge Widget Promo Banner (hidden automatically once widget is pinned)
+        mWidgetPromoBanner = new LinearLayout(this);
+        mWidgetPromoBanner.setOrientation(LinearLayout.HORIZONTAL);
+        mWidgetPromoBanner.setGravity(Gravity.CENTER_VERTICAL);
+        mWidgetPromoBanner.setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8));
+        GradientDrawable wpBg = new GradientDrawable();
+        wpBg.setColor(0xFF0F172A);
+        wpBg.setCornerRadius(dpToPx(10));
+        wpBg.setStroke(dpToPx(1), 0x4D00D4FF);
+        mWidgetPromoBanner.setBackground(wpBg);
+        setMarginTop(mWidgetPromoBanner, 10);
+        mWidgetPromoBanner.setVisibility(KantoiBadgeWidgetProvider.hasActiveWidgets(this) ? View.GONE : View.VISIBLE);
+
+        TextView tvWidgetInfo = new TextView(this);
+        tvWidgetInfo.setText("📌 Pasang Widget Ikon 1×1 untuk paparan nombor misscall (1, 3, 5...) di ColorOS");
+        tvWidgetInfo.setTextColor(0xFFBAE6FD);
+        tvWidgetInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        LinearLayout.LayoutParams wiLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        wiLp.rightMargin = dpToPx(8);
+        tvWidgetInfo.setLayoutParams(wiLp);
+        mWidgetPromoBanner.addView(tvWidgetInfo);
+
+        Button btnPinWidget = new Button(this);
+        btnPinWidget.setText("+ PASANG");
+        btnPinWidget.setTextColor(Color.WHITE);
+        btnPinWidget.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        btnPinWidget.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable pwBg = new GradientDrawable();
+        pwBg.setColor(0xFF0284C7);
+        pwBg.setCornerRadius(dpToPx(14));
+        btnPinWidget.setBackground(pwBg);
+        btnPinWidget.setMinWidth(0);
+        btnPinWidget.setMinimumWidth(0);
+        btnPinWidget.setMinHeight(0);
+        btnPinWidget.setMinimumHeight(0);
+        btnPinWidget.setPadding(dpToPx(10), dpToPx(6), dpToPx(10), dpToPx(6));
+        btnPinWidget.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pinKantoiBadgeWidget();
+            }
+        });
+        mWidgetPromoBanner.addView(btnPinWidget);
+        layout.addView(mWidgetPromoBanner);
+
         // Call Logs Section Headers (Normal & Selection Modes)
         mCallLogNormalHeaderRow = new LinearLayout(this);
         mCallLogNormalHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -462,6 +554,8 @@ public class MainActivity extends Activity {
         btnRefreshLog.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                KantoiBadgeManager.clearTestBadgeMode();
+                KantoiBadgeManager.updateBadge(MainActivity.this);
                 loadCallLogsAsync();
             }
         });
@@ -505,7 +599,21 @@ public class MainActivity extends Activity {
                     return;
                 }
                 KantoiBadgeManager.testBadge(MainActivity.this, 1);
-                Toast.makeText(MainActivity.this, "🔔 Lencana ujian nombor '1' dihantar ke ikon Kantoi!\nTekan butang Home untuk semak lencana pada ikon aplikasi.", Toast.LENGTH_LONG).show();
+                if (!KantoiBadgeWidgetProvider.hasActiveWidgets(MainActivity.this)) {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("🔔 Lencana Ujian '1' Dihantar!")
+                        .setMessage("Pelancar Oppo/ColorOS menyekat paparan nombor pada ikon aplikasi sideload biasa.\n\nPasang 'Widget Ikon 1×1 KANTOI' di skrin utama anda supaya nombor misscall (1, 3, 5...) sentiasa terpapar secara masa-nyata!")
+                        .setPositiveButton("📌 PASANG WIDGET (1×1)", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                pinKantoiBadgeWidget();
+                            }
+                        })
+                        .setNegativeButton("TUTUP", null)
+                        .show();
+                } else {
+                    Toast.makeText(MainActivity.this, "🔔 Lencana ujian '1' dipaparkan pada Widget & Notifikasi!\nKetik '🔄 SEGERAK' atau buka notifikasi untuk kosongkan.", Toast.LENGTH_LONG).show();
+                }
             }
         });
         mCallLogNormalHeaderRow.addView(btnTestBadge);
@@ -658,13 +766,31 @@ public class MainActivity extends Activity {
                             }
                         }
                         mCurrentLoadedCallLogs = logs;
-                        if (!isSame || mCallLogsListContainer.getChildCount() <= 1) {
+                        if (!isSame || unreadMissed != mLastUnreadMissedCount || mCallLogsListContainer.getChildCount() <= 1) {
                             renderLoadedCallLogs(unreadMissed);
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    private void pinKantoiBadgeWidget() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                AppWidgetManager awm = AppWidgetManager.getInstance(this);
+                ComponentName provider = new ComponentName(this, KantoiBadgeWidgetProvider.class);
+                if (awm != null && awm.isRequestPinAppWidgetSupported()) {
+                    awm.requestPinAppWidget(provider, null, null);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
+        new AlertDialog.Builder(this)
+            .setTitle("📌 Pasang Widget Ikon KANTOI (1×1)")
+            .setMessage("1. Tekan & tahan ruang kosong pada Skrin Utama telefon anda.\n2. Ketik 'Widgets' (atau tanda '+').\n3. Cari 'KANTOI' dan seret widget 'Ikon Lencana KANTOI (1×1)' ke skrin utama atau folder anda.")
+            .setPositiveButton("FAHAM", null)
+            .show();
     }
 
     private static final int INITIAL_CALL_LOG_BATCH = 15;
@@ -678,6 +804,9 @@ public class MainActivity extends Activity {
 
     private void renderLoadedCallLogs(final int unreadMissed) {
         mLastUnreadMissedCount = unreadMissed;
+        if (unreadMissed > 0 && mCurrentTab == 0) {
+            mViewedUnreadMissedCalls = true;
+        }
         mCallLogsListContainer.removeAllViews();
         mRenderedCallLogsCount = 0;
         if (mCurrentLoadedCallLogs.isEmpty()) {

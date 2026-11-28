@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.kantoi.app"
-    android:versionCode="12002"
-    android:versionName="1.20.2">
+    android:versionCode="12003"
+    android:versionName="1.20.3">
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -125,6 +125,19 @@
                 <action android:name="com.kantoi.app.ACTION_MISSED_CALL_DISMISSED" />
                 <action android:name="com.kantoi.app.ACTION_MISSED_CALL_MARK_READ" />
             </intent-filter>
+        </receiver>
+
+        <!-- Widget Ikon Skrin Utama 1x1 dengan Lencana Nombor Panggilan Terlepas -->
+        <receiver
+            android:name=".KantoiBadgeWidgetProvider"
+            android:exported="true"
+            android:label="Ikon Lencana KANTOI (1×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kantoi_badge_widget_info" />
         </receiver>
 
         <!-- SMS Scam & Phishing Shield Receiver -->
